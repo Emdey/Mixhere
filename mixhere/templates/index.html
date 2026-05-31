@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MixHere — Audio Cleaner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #1a1a24;
+      --border: #2a2a3a;
+      --accent: #00f5a0;
+      --accent2: #00c8f5;
+      --warn: #f5a000;
+      --error: #f54a00;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --font-mono: 'Space Mono', monospace;
+      --font-sans: 'DM Sans', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,245,160,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,245,160,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glowing orb */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -200px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(0,245,160,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .logo {
+      font-family: var(--font-mono);
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      letter-spacing: -2px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .logo span {
+      -webkit-text-fill-color: var(--muted);
+      font-weight: 400;
+    }
+
+    .tagline {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 4px 12px;
+      border: 1px solid var(--accent);
+      border-radius: 20px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    /* ── Main Card ── */
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeUp 0.6s ease 0.1s both;
+    }
+
+    .card-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.red { background: #f54a00; }
+    .dot.yellow { background: #f5a000; }
+    .dot.green { background: var(--accent); }
+
+    .card-body { padding: 28px 24px; }
+
+    /* ── Drop Zone ── */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: rgba(0,245,160,0.04);
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: 14px;
+      display: block;
+      filter: grayscale(1) opacity(0.5);
+      transition: filter 0.25s;
+    }
+
+    .dropzone:hover .drop-icon,
+    .dropzone.drag-over .drop-icon { filter: none; }
+
+    .drop-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .drop-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    /* File selected state */
+    .file-selected {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      background: var(--surface2);
+      border-radius: 10px;
+      margin-top: 16px;
+    }
+
+    .file-selected.show { display: flex; }
+
+    .file-icon { font-size: 1.8rem; flex-shrink: 0; }
+
+    .file-info { flex: 1; min-width: 0; }
+
+    .file-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-size {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    .file-clear {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .file-clear:hover { border-color: var(--error); color: var(--error); }
+
+    /* ── Options ── */
+    .options {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .option-row:hover { border-color: var(--accent); }
+    .option-row.active { border-color: var(--accent); background: rgba(0,245,160,0.05); }
+
+    .option-label { display: flex; flex-direction: column; gap: 3px; }
+    .option-name { font-weight: 600; font-size: 0.9rem; }
+    .option-desc { font-size: 0.75rem; color: var(--muted); font-family: var(--font-mono); }
+
+    /* Toggle */
+    .toggle {
+      width: 44px;
+      height: 24px;
+      background: var(--border);
+      border-radius: 12px;
+      position: relative;
+      transition: background 0.25s;
+      flex-shrink: 0;
+    }
+
+    .toggle.on { background: var(--accent); }
+
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.25s;
+    }
+
+    .toggle.on::after { transform: translateX(20px); }
+
+    /* ── Process Button ── */
+    .btn-process {
+      margin-top: 24px;
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 10px;
+      color: #0a0a0f;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+
+    .btn-process:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    .btn-process:active:not(:disabled) { transform: translateY(0); }
+    .btn-process:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Progress ── */
+    .progress-wrap {
+      display: none;
+      margin-top: 24px;
+    }
+
+    .progress-wrap.show { display: block; }
+
+    .progress-bar-bg {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.4s ease;
+      animation: shimmer 1.5s infinite;
+    }
+
+    @keyframes shimmer {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    /* ── Log ── */
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-line { display: flex; gap: 8px; align-items: flex-start; }
+    .log-line .prefix { flex-shrink: 0; }
+    .log-line.info .prefix { color: var(--muted); }
+    .log-line.ok .prefix { color: var(--accent); }
+    .log-line.warn .prefix { color: var(--warn); }
+    .log-line.error .prefix { color: var(--error); }
+
+    /* ── Result ── */
+    .result-box {
+      display: none;
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid;
+    }
+
+    .result-box.success {
+      display: block;
+      background: rgba(0,245,160,0.05);
+      border-color: var(--accent);
+    }
+
+    .result-box.error-box {
+      display: block;
+      background: rgba(245,74,0,0.05);
+      border-color: var(--error);
+    }
+
+    .result-title {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .result-title.success-title { color: var(--accent); }
+    .result-title.error-title { color: var(--error); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-download {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #0a0a0f;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+
+    .btn-download:hover { opacity: 0.85; }
+
+    .btn-again {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-again:hover { border-color: var(--text); color: var(--text); }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      animation: fadeUp 0.6s ease 0.3s both;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Animations ── */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+
+    <header>
+      <div class="logo">Mix<span>Here</span></div>
+      <div class="tagline">Audio Metadata & Watermark Remover</div>
+      <div class="badge">v1.0 · No FFmpeg Required</div>
+    </header>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="dot red"></div>
+        <div class="dot yellow"></div>
+        <div class="dot green"></div>
+        <span style="margin-left:8px;">mixhere.processor</span>
+      </div>
+
+      <div class="card-body">
+
+        <!-- Drop Zone -->
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept=".mp3,.wav,.flac,.ogg,.aiff,.aif" />
+          <span class="drop-icon">🎵</span>
+          <div class="drop-title">Drop your audio file here</div>
+          <div class="drop-sub">MP3 · WAV · FLAC · OGG · AIFF · up to 500MB</div>
+        </div>
+
+        <!-- File Info -->
+        <div class="file-selected" id="fileSelected">
+          <div class="file-icon">🎶</div>
+          <div class="file-info">
+            <div class="file-name" id="fileName">—</div>
+            <div class="file-size" id="fileSize">—</div>
+          </div>
+          <button class="file-clear" id="fileClear">✕ Clear</button>
+        </div>
+
+        <!-- Options -->
+        <div class="options">
+          <div class="option-row" id="optParanoid" onclick="toggleParanoid()">
+            <div class="option-label">
+              <div class="option-name">☠️ Paranoid Mode</div>
+              <div class="option-desc">Extra spectral passes · slower but deeper clean</div>
+            </div>
+            <div class="toggle" id="paranoidToggle"></div>
+          </div>
+        </div>
+
+        <!-- Process Button -->
+        <button class="btn-process" id="btnProcess" disabled onclick="processFile()">
+          CLEAN AUDIO →
+        </button>
+
+        <!-- Progress -->
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bar-bg">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+          <div class="log-box" id="logBox"></div>
+        </div>
+
+        <!-- Result -->
+        <div class="result-box" id="resultBox">
+          <div class="result-title success-title" id="resultTitle">✅ SANITIZATION COMPLETE</div>
+          <div class="stats-grid" id="statsGrid"></div>
+          <a class="btn-download" id="btnDownload" href="#">⬇ Download Clean Audio</a>
+          <button class="btn-again" onclick="resetUI()">↩ Process Another File</button>
+        </div>
+
+      </div>
+    </div>
+
+    <footer>
+      MixHere — for authorized use on files you own &nbsp;·&nbsp;
+      Built with Python + SciPy + Mutagen
+    </footer>
+
+  </div>
+
+  <script>
+    let selectedFile = null;
+    let paranoid = false;
+    let currentUid = null;
+    let currentName = null;
+
+    // ── Drag & Drop ──────────────────────────────────────────────────────────
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f) setFile(f);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setFile(fileInput.files[0]);
+    });
+
+    document.getElementById('fileClear').addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearFile();
+    });
+
+    function setFile(f) {
+      selectedFile = f;
+      document.getElementById('fileName').textContent = f.name;
+      document.getElementById('fileSize').textContent = formatBytes(f.size);
+      document.getElementById('fileSelected').classList.add('show');
+      document.getElementById('btnProcess').disabled = false;
+      hideResult();
+    }
+
+    function clearFile() {
+      selectedFile = null;
+      fileInput.value = '';
+      document.getElementById('fileSelected').classList.remove('show');
+      document.getElementById('btnProcess').disabled = true;
+      hideResult();
+    }
+
+    // ── Options ──────────────────────────────────────────────────────────────
+    function toggleParanoid() {
+      paranoid = !paranoid;
+      const toggle = document.getElementById('paranoidToggle');
+      const row = document.getElementById('optParanoid');
+      toggle.classList.toggle('on', paranoid);
+      row.classList.toggle('active', paranoid);
+    }
+
+    // ── Process ──────────────────────────────────────────────────────────────
+    async function processFile() {
+      if (!selectedFile) return;
+
+      document.getElementById('btnProcess').disabled = true;
+      document.getElementById('progressWrap').classList.add('show');
+      hideResult();
+
+      const logBox = document.getElementById('logBox');
+      const progressBar = document.getElementById('progressBar');
+      logBox.innerHTML = '';
+      progressBar.style.width = '0%';
+
+      addLog('info', '⟳ Uploading file...');
+      progressBar.style.width = '20%';
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('paranoid', paranoid ? 'true' : 'false');
+
+      try {
+        addLog('info', '⟳ Processing audio...');
+        progressBar.style.width = '50%';
+
+        const res = await fetch('/process', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        progressBar.style.width = '90%';
+
+        // Show log entries
+        if (data.log) {
+          data.log.forEach(entry => addLog(entry.type, entry.msg));
+        }
+
+        setTimeout(() => { progressBar.style.width = '100%'; }, 200);
+
+        if (data.success) {
+          currentUid = data.output_id;
+          currentName = data.original_name;
+          setTimeout(() => showResult(data), 400);
+        } else {
+          addLog('error', '✕ Error: ' + data.error);
+          document.getElementById('btnProcess').disabled = false;
+        }
+
+      } catch (err) {
+        addLog('error', '✕ Network error: ' + err.message);
+        document.getElementById('btnProcess').disabled = false;
+      }
+    }
+
+    function showResult(data) {
+      const box = document.getElementById('resultBox');
+      box.className = 'result-box success';
+
+      const stats = [
+        { val: data.tags_removed, label: 'Tags Removed' },
+        { val: formatDuration(data.duration), label: 'Duration' },
+        { val: data.sample_rate + 'Hz', label: 'Sample Rate' },
+        { val: formatBytes(data.output_size), label: 'Output Size' },
+      ];
+
+      document.getElementById('statsGrid').innerHTML = stats.map(s =>
+        `<div class="stat"><div class="stat-val">${s.val}</div><div class="stat-label">${s.label}</div></div>`
+      ).join('');
+
+      const dl = document.getElementById('btnDownload');
+      dl.href = `/download/${currentUid}?name=${encodeURIComponent(currentName)}`;
+      dl.setAttribute('download', '');
+    }
+
+    function hideResult() {
+      const box = document.getElementById('resultBox');
+      box.className = 'result-box';
+    }
+
+    function resetUI() {
+      clearFile();
+      document.getElementById('progressWrap').classList.remove('show');
+      document.getElementById('logBox').innerHTML = '';
+      document.getElementById('progressBar').style.width = '0%';
+      hideResult();
+    }
+
+    // ── Log ──────────────────────────────────────────────────────────────────
+    function addLog(type, msg) {
+      const logBox = document.getElementById('logBox');
+      const icons = { info: '›', ok: '✓', warn: '!', error: '✕' };
+      const line = document.createElement('div');
+      line.className = `log-line ${type}`;
+      line.innerHTML = `<span class="prefix">${icons[type] || '›'}</span><span>${msg}</span>`;
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    function formatBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+      return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function formatDuration(s) {
+      const m = Math.floor(s / 60);
+      const sec = Math.round(s % 60);
+      return `${m}:${sec.toString().padStart(2, '0')}`;
+    }
+  </script>
+</body>
+</html>
